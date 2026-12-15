@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Northdale'den Çıkış</title>
+<meta name="claude:search" content="A browser-playable 3D zombie beat 'em up prototype built with three.js. The player escorts a slowly moving pickup truck through a randomly generated low-poly city maze with a minimap, drives it, rams zombies, breaks barricades, and fights zombies with melee combos, juggles and finishers, breakable weapons, gun loot dropped by zombies and breakable crates, seen from an isometric camera. Bright low-poly characters on a dark asphalt street with a hazard-yellow and red HUD. Similar to Streets of Rage or Castle Crashers in 3D.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#15171c;--ink:#f3f1ea;--hazard:#ffcf1a;--blood:#e0313f;--asphalt:#23262d;--dim:#9aa0ab}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+body.touch,body.touch canvas{touch-action:none}
+canvas{display:block;outline:none}
+[hidden]{display:none!important}
+h1,.big{font-family:Bungee,Impact,sans-serif;font-weight:400;line-height:1.05}
+button{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;z-index:2}
+#bars{position:absolute;left:calc(16px + env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top));width:min(300px,60vw)}
+.bar{height:16px;background:rgba(0,0,0,.55);border:2px solid #000;margin-bottom:6px;position:relative}
+.bar i{position:absolute;inset:0;width:100%;transform-origin:left;transition:transform .12s}
+#hp i{background:linear-gradient(#ff5a5f,var(--blood))}
+#adr{height:12px}#adr i{background:var(--hazard)}
+#adr::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent calc(33.3% - 1px),#000 0 calc(33.3% + 1px),transparent 0 calc(66.6% - 1px),#000 0 calc(66.6% + 1px),transparent 0)}
+#adr.ready{box-shadow:0 0 8px rgba(255,207,26,.7)}
+#adr.full{box-shadow:0 0 14px #ff7a3d}#adr.full i{background:linear-gradient(90deg,#ffcf1a,#ff5a3d)}
+#veh{height:14px}#veh i{background:linear-gradient(#9fd0ff,#3d8bd6)}
+.bar span{position:absolute;left:6px;top:-1px;font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 0 #000}
+#netbar{position:absolute;left:50%;top:calc(46px + env(safe-area-inset-top));transform:translateX(-50%);font-size:12px;font-weight:800;color:#d8dde5;background:rgba(0,0,0,.5);padding:2px 10px;white-space:nowrap}
+#dist{position:absolute;left:50%;top:12px;transform:translateX(-50%);font-weight:800;font-size:15px;background:rgba(0,0,0,.55);border:2px solid #000;padding:4px 12px;white-space:nowrap;text-shadow:0 1px 0 #000}
+#end{position:fixed;inset:0;z-index:4;display:flex;padding:16px;overflow-y:auto;background:rgba(10,11,14,.72)}
+#end h2{font-family:Bungee,Impact,sans-serif;font-weight:400;font-size:clamp(28px,6vw,44px);margin:0 0 8px;line-height:1.05;text-shadow:3px 3px 0 #000}
+#again{width:100%;min-height:52px;border:3px solid #000;background:var(--hazard);color:#111;font-family:Bungee,Impact,sans-serif;font-size:22px;cursor:pointer;box-shadow:4px 4px 0 #000;margin-top:8px}
+#again:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#slots{display:flex;gap:6px;margin-top:2px}
+.slot{flex:1;min-width:0;background:rgba(0,0,0,.55);border:2px solid #000;padding:4px 8px;font-size:12px;color:var(--dim);opacity:.65}
+.slot.on{opacity:1;border-color:var(--hazard);color:var(--ink)}
+.slot b{display:block;font-size:14px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot .dur{height:5px;background:#000;margin-top:3px}.slot .dur i{display:block;height:100%;transform-origin:left;background:#7dff8a}
+.slot .k{float:right;color:var(--hazard);font-weight:800}
+#scrap{display:inline-block;margin-top:6px;background:rgba(0,0,0,.6);border:2px solid #000;padding:1px 8px;font-weight:800;font-size:13px;color:#d8dde5}
+#scrap.pop{animation:pop .18s ease-out}
+#cds{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.cd{position:relative;overflow:hidden;font:800 10px Inter,system-ui,sans-serif;padding:2px 6px;border:2px solid #000;background:#2f6a3c;color:#fff;text-shadow:0 1px 0 #000}
+.cd i{position:absolute;inset:0;background:rgba(0,0,0,.7);transform-origin:right;transform:scaleX(0)}
+.cd.cool{background:#3a3d44;color:#9aa0ab}
+#prompt{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:var(--hazard);color:#111;font-weight:800;padding:8px 14px;border:3px solid #000;box-shadow:4px 4px 0 #000;white-space:nowrap;font-size:15px}
+#floats{position:absolute;inset:0;overflow:hidden}
+#minimap{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(118px + env(safe-area-inset-top));width:150px;height:150px;opacity:.92}
+.zbar{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:1px;pointer-events:none}
+.zbar span{font:800 10px Inter,system-ui,sans-serif;color:#ffcf1a;text-shadow:0 1px 0 #000;letter-spacing:.02em}
+.zbar i{display:block;width:48px;height:6px;background:#000;border:1px solid #000}
+.zbar b{display:block;height:100%;width:100%;background:#ff8a3d}
+.zbar.boss span{color:#ff5a5f;font-size:12px}.zbar.boss i{width:78px;height:8px}.zbar.boss b{background:#e0313f}
+@media (max-width:700px),(max-height:420px){#minimap{width:100px;height:100px;top:calc(84px + env(safe-area-inset-top))}}
+.ft{position:absolute;left:0;top:0;font-family:Bungee,Impact,sans-serif;white-space:nowrap;text-shadow:0 3px 0 #000,0 0 10px rgba(0,0,0,.6)}
+#combo{position:absolute;right:calc(20px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));text-align:right;text-shadow:0 4px 0 #000,0 0 18px rgba(0,0,0,.6)}
+#combo .big{font-size:clamp(34px,7vw,64px);color:var(--hazard);opacity:0;transform:scale(.8);transition:opacity .25s}
+#combo.on .big{opacity:1}
+#combo.pop .big{animation:pop .18s ease-out}
+@keyframes pop{0%{transform:scale(1.35) rotate(-4deg);color:#fff}100%{transform:scale(1) rotate(0)}}
+#stats{font-size:13px;color:var(--dim);font-weight:600;margin-top:2px}
+#help{position:absolute;left:16px;bottom:12px;font-size:13px;line-height:1.55;color:#d6d3cb;text-shadow:0 1px 0 #000;max-width:min(560px,90vw)}
+#help b{color:var(--hazard)}
+#dead{position:absolute;inset:0;display:none;place-items:center;font-size:clamp(28px,6vw,54px);color:var(--blood);text-shadow:0 4px 0 #000}
+</style>
+<div id="hud" hidden>
+  <div id="bars">
+    <div class="bar" id="hp"><i></i></div>
+    <div class="bar" id="adr"><i></i></div>
+    <div class="bar" id="veh"><i></i><span>ARAÇ</span></div>
+    <div id="slots">
+      <div class="slot on" id="sMelee"><span class="k">Q</span>Yakın<b>—</b><div class="dur"><i></i></div></div>
+      <div class="slot" id="sGun"><span class="k">Q</span>Ateşli<b>Boş</b><span class="ammo"></span></div>
+    </div>
+    <div id="scrap">Hurda 0</div>
+    <div id="cds"></div>
+  </div>
+  <div id="floats"></div>
+  <canvas id="minimap" width="300" height="300"></canvas>
+  <div id="dist"></div>
+  <div id="netbar" hidden></div>
+  <div id="prompt" hidden></div>
+  <div id="combo"><div class="big">x0 COMBO!</div><div id="stats">En iyi x0 · Öldürme 0</div></div>
+  <div id="help">
+    <b>WASD</b> hareket · <b>J / Sol tık</b> hafif / ateş · <b>K / Sağ tık</b> ağır · <b>Shift</b> dash (2 şarj) → hemen <b>J</b> = dash vuruşu · <b>F</b> özel (sarı bar)<br>
+    Kırmızı alanlar zombi saldırısı: vurarak boz ya da son anda dash at = <b>KUSURSUZ</b><br>
+    <b>J sonra K</b> = uppercut, zombi havadayken J'ye bas · <b>Q</b> yakın/ateşli değiştir · <b>E</b> eşya al / araca bin-in · araçtayken <b>W/S A/D</b> sür · <b>H</b> gizle
+  </div>
+  <div id="dead" class="big">DÜŞTÜN…</div>
+</div>
+
+<style>
+#touch{position:fixed;inset:0;z-index:2;pointer-events:none}
+#stickZone{position:absolute;left:0;bottom:0;width:48%;height:72%;pointer-events:auto;touch-action:none}
+#stickBase{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:3px solid rgba(255,255,255,.35);background:rgba(0,0,0,.25);opacity:0;transition:opacity .12s}
+#stickKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(255,207,26,.85);border:3px solid #000;transform:translate(-50%,-50%)}
+#btns{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));width:262px;height:250px;pointer-events:none}
+#btns .b{position:absolute;pointer-events:auto;touch-action:none;width:64px;height:64px;border-radius:50%;border:3px solid #000;background:rgba(35,38,45,.82);color:var(--ink);font:800 13px Inter,system-ui,sans-serif;box-shadow:0 3px 0 #000;padding:0}
+#btns .b.down{transform:translateY(2px);box-shadow:0 1px 0 #000;filter:brightness(1.35)}
+#bLight{right:0;bottom:0;width:88px!important;height:88px!important;background:var(--blood)!important;font-size:16px!important}
+#bHeavy{right:100px;bottom:2px}
+#bDodge{right:6px;bottom:100px;background:#1f5d73!important}
+#bJump{right:94px;bottom:86px;width:56px!important;height:56px!important}
+#bSpec{right:178px;bottom:6px;width:58px!important;height:58px!important;opacity:.55}
+#bSpec.ready{opacity:1;background:#6b5200!important;box-shadow:0 0 12px rgba(255,207,26,.8),0 3px 0 #000}
+#bSpec.full{background:#8a2a12!important;box-shadow:0 0 18px #ff7a3d,0 3px 0 #000}
+#bSwap{right:176px;bottom:80px;width:52px!important;height:52px!important;font-size:12px!important}
+#bPick{right:92px;bottom:160px;width:70px!important;height:70px!important;background:var(--hazard)!important;color:#111!important;font-size:15px!important}
+.touch #bars{width:min(230px,42vw)}.touch .slot .k{display:none}.touch .slot{padding:2px 6px;font-size:10px}.touch .slot b{font-size:12px}
+.touch #prompt{bottom:auto;top:calc(54px + env(safe-area-inset-top));font-size:13px;padding:5px 10px}
+@media (max-height:420px){#btns{transform:scale(.82);transform-origin:right bottom}}
+@media (max-width:700px){
+  #bars{width:min(210px,52vw)}
+  .slot{padding:2px 6px;font-size:10px}.slot b{font-size:12px}
+  #dist{top:auto;bottom:calc(8px + env(safe-area-inset-bottom));left:calc(14px + env(safe-area-inset-left));transform:none;font-size:12px;padding:2px 8px}
+  #stats{font-size:11px}
+}
+@media (orientation:portrait){.touch #rot{display:block}}
+#rot{display:none;position:absolute;left:50%;top:calc(162px + env(safe-area-inset-top));transform:translateX(-50%);font-size:12px;color:var(--dim);background:rgba(0,0,0,.5);padding:3px 10px;white-space:nowrap}
+</style>
+<div id="touch" hidden>
+  <div id="stickZone"></div>
+  <div id="stickBase"><div id="stickKnob"></div></div>
+  <div id="btns">
+    <button class="b" id="bPick" data-act="pickup" hidden>Al</button>
+    <button class="b" id="bSwap" data-act="swap" hidden>Silah</button>
+    <button class="b" id="bSpec" data-act="special">Özel</button>
+    <button class="b" id="bJump" data-act="jump">Zıpla</button>
+    <button class="b" id="bDodge" data-act="dodge">Dash</button>
+    <button class="b" id="bHeavy" data-act="heavy">Ağır</button>
+    <button class="b" id="bLight" data-act="light">Vur</button>
+  </div>
+  <div id="rot">Daha rahat oynamak için telefonu yatay çevir</div>
+</div>
+
+<style>
+#start{position:fixed;inset:0;z-index:3;display:flex;padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));overflow-y:auto;background:
+ repeating-linear-gradient(-45deg,rgba(255,207,26,.07) 0 22px,transparent 22px 44px),radial-gradient(ellipse at 50% 30%,#2c3039,var(--bg) 70%)}
+.card{margin:auto;width:min(560px,100%);background:var(--asphalt);border:3px solid #000;box-shadow:8px 8px 0 #000;padding:28px 26px}
+.card h1{font-size:clamp(32px,7vw,48px);margin:0 0 6px;color:var(--hazard);text-shadow:3px 3px 0 #000}
+.card p{margin:0 0 16px;color:#d6d3cb}
+.keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:14px;margin:0 0 20px}
+.keys dt{font-weight:800;color:var(--hazard)}.keys dd{margin:0}
+#go{width:100%;min-height:52px;border:3px solid #000;background:var(--hazard);color:#111;font-family:Bungee,Impact,sans-serif;font-size:22px;cursor:pointer;box-shadow:4px 4px 0 #000}
+#go:disabled{background:#555;color:#bbb;cursor:wait}
+#go:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#go:active:not(:disabled){transform:translate(2px,2px);box-shadow:2px 2px 0 #000}
+#load{font-size:13px;color:var(--dim);margin-top:10px;text-align:center}
+.note{font-size:13px;color:var(--dim);margin:14px 0 0}
+.fld{display:flex;align-items:center;gap:10px;font-weight:800;margin-bottom:10px;color:var(--hazard)}
+.fld input,#codeIn{flex:1;min-height:44px;font:700 16px Inter,system-ui,sans-serif;padding:6px 10px;border:3px solid #000;background:#14161b;color:var(--ink)}
+#codeIn{flex:0 0 92px;text-transform:uppercase;text-align:center;letter-spacing:.15em}
+.mp{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.mp .sec{flex:1;min-width:120px}
+.sec{min-height:44px;border:3px solid #000;background:#3b414c;color:var(--ink);font:800 15px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:3px 3px 0 #000}
+.sec:disabled{opacity:.5;cursor:wait}
+.sec:focus-visible,#codeIn:focus-visible,.fld input:focus-visible{outline:3px solid var(--hazard);outline-offset:2px}
+#lobbyGo{width:100%;min-height:52px;border:3px solid #000;background:var(--hazard);color:#111;font-family:Bungee,Impact,sans-serif;font-size:22px;cursor:pointer;box-shadow:4px 4px 0 #000;margin-top:10px}
+.code{font-weight:800;margin:0}.code b{font-family:Bungee,Impact,sans-serif;font-weight:400;font-size:34px;color:var(--hazard);letter-spacing:.12em;margin-left:8px}
+#plist{list-style:none;padding:0;margin:12px 0 0;font-weight:800}
+#plist li{padding:4px 0;border-bottom:1px solid #000}
+#netMsg{font-size:13px;color:#d6d3cb;margin:10px 0 0;min-height:1em}
+#lobbyWait{color:var(--dim);margin:10px 0 0}
+.mob{display:none}.touch .mob{display:grid}.touch .kbd{display:none}
+@media (max-height:500px){.card{padding:16px 18px}.card h1{font-size:28px}.keys{font-size:12px;margin-bottom:12px}.card p{font-size:14px;margin-bottom:10px}}
+</style>
+<div id="start">
+  <div class="card">
+    <h1>Northdale'den Çıkış</h1>
+    <p>Northdale her oyunda farklı bir sokak labirenti ve çıkışın nerede olduğunu bilmiyorsun. Sokakları keşfet, çıkışı bul ve pickup'ı oraya götür. Araç sürmediğinde seni takip eder. Barikatları in ve kır; çarparak kırmak aracı çok yıpratır. Çıkmaz sokaklarda ganimet ve bekçiler var. Her barikattan sonra atölyede hurdayla yükseltme al.</p>
+    <dl class="keys mob">
+      <dt>Hareket</dt><dd>Ekranın sol yarısına dokun ve sürükle</dd>
+      <dt>Vur / Ateş</dt><dd>Kırmızı buton. Ağır basılı tutulursa şarj olur</dd>
+      <dt>Uppercut</dt><dd>Vur, hemen ardından Ağır</dd>
+      <dt>Dash</dt><dd>Mavi buton, hemen ardından Vur = dash vuruşu. Kırmızı alanlardan son anda dash at</dd>
+      <dt>Özel</dt><dd>Sarı bar dolunca parlar: girdap, bar tam dolu = ÖFKE</dd>
+      <dt>Al / Bin</dt><dd>Sarı buton yakında eşya veya araç varken belirir. Araçta sol yarı direksiyon ve gaz</dd>
+    </dl>
+    <dl class="keys kbd">
+      <dt>Hareket</dt><dd>WASD · gamepad sol çubuk</dd>
+      <dt>Hafif / ateş</dt><dd>J · sol tık · gamepad X (tetik RT)</dd>
+      <dt>Ağır</dt><dd>K · sağ tık · gamepad Y (basılı tut = şarj)</dd>
+      <dt>Uppercut</dt><dd>Hafif vuruştan hemen sonra ağır; havadaki zombiye hafif ile devam</dd>
+      <dt>Zıpla</dt><dd>Space · gamepad A (havada saldır = yere çak)</dd>
+      <dt>Dash</dt><dd>Shift · gamepad B. 2 şarj, zombilerin içinden geçer; hemen ardından hafif = dash vuruşu</dd>
+      <dt>Özel</dt><dd>F · gamepad LT. Bar 1/3 = girdap, bar dolu = ÖFKE</dd>
+      <dt>Savunma</dt><dd>Zombiler saldırmadan önce yere kırmızı alan çizer. Vurarak bozabilir, son anda dash atarak KUSURSUZ kaçış yapabilirsin</dd>
+      <dt>Araç</dt><dd>E ile bin/in · W/S gaz-fren · A/D direksiyon · J araçtan ateş (yarı hasar) · K korna. Sürmediğinde seni takip eder</dd>
+      <dt>Çok oyunculu</dt><dd>Oda kur, kodu ya da davet linkini gönder; en fazla 4 kişi. T: mikrofon</dd>
+      <dt>Silah değiş</dt><dd>Q · gamepad LB (yakın dövüş ↔ ateşli)</dd>
+      <dt>Eşya al</dt><dd>E · gamepad RB (mermi ve ilk yardım kendiliğinden alınır)</dd>
+      <dt>Nişan</dt><dd>Fare imleci · gamepad sağ çubuk · yoksa otomatik</dd>
+    </dl>
+    <div id="menu">
+      <label class="fld">Adın <input id="nick" maxlength="14" placeholder="Oyuncu" autocomplete="off"></label>
+      <button id="go" disabled>Yükleniyor…</button>
+      <div class="mp">
+        <button id="mkRoom" class="sec" disabled>Oda kur</button>
+        <input id="codeIn" maxlength="4" placeholder="KOD" autocomplete="off" aria-label="Oda kodu">
+        <button id="joinRoom" class="sec" disabled>Katıl</button>
+      </div>
+    </div>
+    <div id="lobby" hidden>
+      <p class="code">Oda kodu <b id="roomCode">----</b></p>
+      <div class="mp">
+        <button id="copyLink" class="sec">Davet linkini kopyala</button>
+        <button id="micBtn" class="sec">Mikrofonu aç</button>
+      </div>
+      <ul id="plist"></ul>
+      <button id="lobbyGo">Başla</button>
+      <p id="lobbyWait">Host'un başlatması bekleniyor…</p>
+    </div>
+    <p id="netMsg"></p>
+    <div id="load">0 / 0 model</div>
+    <p class="note">Modeller: Quaternius Zombie Apocalypse Kit (CC0). Klavye + fare, gamepad veya dokunmatik ekranla oynanır.</p>
+  </div>
+</div>
+
+<style>
+#shop{position:fixed;inset:0;z-index:4;display:flex;overflow-y:auto;padding:calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));background:rgba(10,11,14,.78)}
+#shop .card{width:min(760px,100%)}
+#shop h2{font-family:Bungee,Impact,sans-serif;font-weight:400;font-size:clamp(22px,4.5vw,34px);line-height:1.05;margin:0 0 4px;color:var(--hazard);text-shadow:3px 3px 0 #000}
+#shopScrap{font-weight:800;margin:0 0 14px;color:#d8dde5}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;margin-bottom:14px}
+.upg{display:flex;flex-direction:column;gap:6px;text-align:left;min-height:120px;padding:12px;border:3px solid #000;background:#2f343d;color:var(--ink);cursor:pointer;box-shadow:4px 4px 0 #000;font:inherit}
+.upg b{font-size:16px;color:var(--hazard)}
+.upg span{font-size:13px;color:#cfd3da;flex:1}
+.upg i{font-style:normal;font-weight:800;font-size:13px;align-self:flex-start;background:#000;padding:2px 8px}
+.upg:not(:disabled):hover,.upg:focus-visible{background:#3b414c;outline:3px solid var(--hazard);outline-offset:2px}
+.upg:disabled{opacity:.45;cursor:not-allowed}
+.upg.bought{opacity:1;background:#1f4a2a}.upg.bought i{background:#2f7a43}
+#shopGo{width:100%;min-height:52px;border:3px solid #000;background:var(--hazard);color:#111;font-family:Bungee,Impact,sans-serif;font-size:20px;cursor:pointer;box-shadow:4px 4px 0 #000}
+#shopGo:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media (max-height:500px){.upg{min-height:88px;padding:8px}.upg span{font-size:12px}#shop h2{font-size:22px}}
+</style>
+<div id="shop" hidden>
+  <div class="card">
+    <h2 id="shopTitle">Atölye molası</h2>
+    <p id="shopScrap">Hurda: 0</p>
+    <div id="cards"></div>
+    <button id="shopGo">Devam et</button>
+  </div>
+</div>
+
+<div id="end" hidden>
+  <div class="card">
+    <h2>—</h2>
+    <p>—</p>
+    <button id="again">Tekrar</button>
+  </div>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
